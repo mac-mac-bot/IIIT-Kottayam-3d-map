@@ -175,19 +175,3 @@
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
     };
-window.addEventListener('keydown', (e) => {
-  // Ignore if the user is typing inside an input/dropdown
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') return;
-
-  if (e.key === 'r' || e.key === 'R') {
-    if (typeof stopRouteWalk === 'function') stopRouteWalk();
-    if (typeof resetCamera === 'function') {
-      resetCamera();
-    } else {
-      // Fallback: smooth fly-back to default campus overview
-      camAnimPos = new THREE.Vector3(0, 140, 220);
-      camAnimTarget = new THREE.Vector3(0, 0, 0);
-    }
-    showToast('Camera view reset');
-  }
-});

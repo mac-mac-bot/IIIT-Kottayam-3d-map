@@ -56,7 +56,6 @@ function updateRouteWalk() {
   if (walkProgress >= 1) {
     walkProgress = 1;
     stopRouteWalk();
-    showToast('Walk route completed — press R to reset view');
   }
 
   const pos = walkCurve.getPointAt(walkProgress);
