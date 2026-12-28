@@ -73,8 +73,12 @@
 
       const enterBtn = document.getElementById('info-enter-btn');
       if (enterBtn) {
-        const isAB1 = b.name.toLowerCase() === 'academic block - 1';
-        enterBtn.classList.toggle('hidden', !isAB1);
+        const lowerName = b.name.toLowerCase();
+        const hasIndoor = lowerName === 'academic block - 1' || lowerName === 'academic block -2';
+        enterBtn.classList.toggle('hidden', !hasIndoor);
+        enterBtn.textContent = lowerName === 'academic block -2'
+          ? 'Enter Building (AB-2 Indoor)'
+          : 'Enter Building (AB-1 Indoor)';
       }
 
       card.classList.remove('hidden');

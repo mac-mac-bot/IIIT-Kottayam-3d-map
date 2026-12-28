@@ -42,6 +42,9 @@
           m.emissiveIntensity = night ? 0.9 : 0.2;
         });
       }
+      if (window.isIndoorMode && typeof syncIndoorLighting === 'function') {
+        syncIndoorLighting();
+      }
     }
 
     function togglePins() {
@@ -82,11 +85,18 @@
     // Top bar controls
     document.getElementById('btn-reset').onclick = focusAllBuildings;
     document.getElementById('btn-top').onclick = focusTopDownView;
+    const indoorAb2Btn = document.getElementById('btn-indoor-ab2');
+    if (indoorAb2Btn) {
+      indoorAb2Btn.onclick = () => {
+        if (typeof stopRouteWalk === 'function') stopRouteWalk();
+        if (typeof enterIndoorMode === 'function') enterIndoorMode('ab2');
+      };
+    }
     const indoorTopBtn = document.getElementById('btn-indoor-top');
     if (indoorTopBtn) {
       indoorTopBtn.onclick = () => {
         if (typeof stopRouteWalk === 'function') stopRouteWalk();
-        if (typeof enterIndoorMode === 'function') enterIndoorMode();
+        if (typeof enterIndoorMode === 'function') enterIndoorMode('ab1');
       };
     }
 
@@ -134,7 +144,8 @@
     if (infoEnterBtn) {
       infoEnterBtn.onclick = () => {
         if (typeof stopRouteWalk === 'function') stopRouteWalk();
-        if (typeof enterIndoorMode === 'function') enterIndoorMode();
+        const key = (activeBuilding && activeBuilding.name.toLowerCase().includes('2')) ? 'ab2' : 'ab1';
+        if (typeof enterIndoorMode === 'function') enterIndoorMode(key);
       };
     }
 
