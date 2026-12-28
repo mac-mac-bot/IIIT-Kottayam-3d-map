@@ -71,6 +71,12 @@
       document.getElementById('info-floors').textContent = info.floors || '—';
       document.getElementById('info-timings').textContent = info.timings || '—';
 
+      const enterBtn = document.getElementById('info-enter-btn');
+      if (enterBtn) {
+        const isAB1 = b.name.toLowerCase() === 'academic block - 1';
+        enterBtn.classList.toggle('hidden', !isAB1);
+      }
+
       card.classList.remove('hidden');
 
       // Highlight the active bottom bar button
@@ -171,7 +177,7 @@
     }
 
     function updatePins() {
-      if (!showPins) {
+      if (!showPins || window.isIndoorMode) {
         pinContainer.style.display = 'none';
         return;
       }

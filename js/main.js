@@ -4,7 +4,7 @@
       requestAnimationFrame(animate);
       const dt = clock.getDelta();
 
-      if (isWalkingRoute) {
+      if (isWalkingRoute && !window.isIndoorMode) {
         camAnimPos = null;
         camAnimTarget = null;
         updateRouteWalk();
@@ -20,6 +20,10 @@
       if (routeCurve && routePulseMesh) {
         const t = (clock.getElapsedTime() * 0.18) % 1;
         routePulseMesh.position.copy(routeCurve.getPointAt(t));
+      }
+
+      if (typeof updateIndoorNav === 'function') {
+        updateIndoorNav(clock.getElapsedTime());
       }
 
       controls.update();

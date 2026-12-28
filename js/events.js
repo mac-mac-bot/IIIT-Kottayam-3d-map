@@ -13,17 +13,21 @@
       const btnNight = document.getElementById('btn-night');
 
       if (night) {
-        scene.background = new THREE.Color('#060b19');
-        scene.fog.color = new THREE.Color('#060b19');
-        ambientLight.intensity = 0.35;
-        sunLight.intensity = 0.45;
+        if (!window.isIndoorMode) {
+          scene.background = new THREE.Color('#060b19');
+          if (scene.fog) scene.fog.color = new THREE.Color('#060b19');
+          ambientLight.intensity = 0.35;
+          sunLight.intensity = 0.45;
+        }
         if (btnNight) btnNight.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500 text-white transition';
         if (btnDay) btnDay.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10 transition';
       } else {
-        scene.background = new THREE.Color('#bae6fd');
-        scene.fog.color = new THREE.Color('#e0f2fe');
-        ambientLight.intensity = 0.75;
-        sunLight.intensity = 1.6;
+        if (!window.isIndoorMode) {
+          scene.background = new THREE.Color('#bae6fd');
+          if (scene.fog) scene.fog.color = new THREE.Color('#e0f2fe');
+          ambientLight.intensity = 0.75;
+          sunLight.intensity = 1.6;
+        }
         if (btnDay) btnDay.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 transition';
         if (btnNight) btnNight.className = 'px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10 transition';
       }
@@ -78,6 +82,13 @@
     // Top bar controls
     document.getElementById('btn-reset').onclick = focusAllBuildings;
     document.getElementById('btn-top').onclick = focusTopDownView;
+    const indoorTopBtn = document.getElementById('btn-indoor-top');
+    if (indoorTopBtn) {
+      indoorTopBtn.onclick = () => {
+        if (typeof stopRouteWalk === 'function') stopRouteWalk();
+        if (typeof enterIndoorMode === 'function') enterIndoorMode();
+      };
+    }
 
     document.getElementById('btn-decor').onclick = (e) => {
       decorGroup.visible = !decorGroup.visible;
@@ -119,6 +130,13 @@
       computeDijkstraRoute();
       showToast(`Routing to ${activeBuilding.name}`);
     };
+    const infoEnterBtn = document.getElementById('info-enter-btn');
+    if (infoEnterBtn) {
+      infoEnterBtn.onclick = () => {
+        if (typeof stopRouteWalk === 'function') stopRouteWalk();
+        if (typeof enterIndoorMode === 'function') enterIndoorMode();
+      };
+    }
 
     // Cancel camera glide when user grabs the scene manually
     controls.addEventListener('start', () => {
@@ -134,23 +152,36 @@
 
       switch (e.key.toLowerCase()) {
         case 'r':
-          focusAllBuildings();
-          showToast('Reset camera view');
+          if (window.isIndoorMode && typeof setIndoorFloor === 'function') {
+            setIndoorFloor('both', true);
+            showToast('Reset indoor view');
+          } else {
+            focusAllBuildings();
+            showToast('Reset camera view');
+          }
           break;
         case 't':
-          focusTopDownView();
-          showToast('Top-down view');
+          if (!window.isIndoorMode) {
+            focusTopDownView();
+            showToast('Top-down view');
+          }
           break;
         case 'd':
           setLightingMode(!isNightMode);
           showToast(isNightMode ? 'Night mode' : 'Day mode');
           break;
         case 'p':
-          togglePins();
-          showToast(`Pins: ${showPins ? 'ON' : 'OFF'}`);
+          if (!window.isIndoorMode) {
+            togglePins();
+            showToast(`Pins: ${showPins ? 'ON' : 'OFF'}`);
+          }
           break;
         case 'escape':
-          closeBuildingInfo();
+          if (window.isIndoorMode && typeof exitIndoorMode === 'function') {
+            exitIndoorMode();
+          } else {
+            closeBuildingInfo();
+          }
           break;
       }
     });
