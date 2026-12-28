@@ -800,7 +800,7 @@
     document.querySelectorAll('.ab2-floor-btn').forEach((btn) => {
       btn.className = btn.dataset.ab2floor === view
         ? 'ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-bold bg-cyan-500 text-slate-950 transition'
-        : 'ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 transition';
+        : 'ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-slate-800/95 text-slate-100 border border-white/15 hover:bg-slate-700 transition';
     });
 
     if (moveCam && window.isIndoorMode && currentBuildingKey === 'ab2') frameCamera('ab2');
@@ -1503,7 +1503,9 @@
       });
     }
 
-    window.isIndoorMode = true; showPins = false; pinContainer.style.display = 'none';
+    window.isIndoorMode = true;
+    document.body.classList.add('indoor-active');
+    showPins = false; pinContainer.style.display = 'none';
     if (typeof closeBuildingInfo === 'function') closeBuildingInfo();
 
     indoorRoot.position.copy(currentBuildingKey === 'ab2' ? ab2Origin : ab1Origin);
@@ -1529,18 +1531,21 @@
     document.querySelectorAll('.indoor-bldg-btn').forEach((b) => {
       b.className = b.dataset.bldg === currentBuildingKey
         ? 'indoor-bldg-btn flex-1 py-1 rounded-lg text-[10px] font-bold bg-cyan-500 text-slate-950 transition'
-        : 'indoor-bldg-btn flex-1 py-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 transition';
+        : 'indoor-bldg-btn flex-1 py-1 rounded-lg text-[10px] font-semibold bg-slate-800/95 text-slate-100 border border-white/15 hover:bg-slate-700 transition';
     });
 
     populateDropdownsFor(currentBuildingKey);
     computeIndoorRoute();
     frameCamera(currentBuildingKey);
+    setIndoorMinimized(isIndoorMobile());
+    updateIndoorSheetSummary();
     showToast(currentBuildingKey === 'ab2' ? 'Academic Block - 2 • Multi-Floor View' : 'Academic Block - 1 • Ground Floor Diorama');
   }
 
   function exitIndoorMode() {
     if (!window.isIndoorMode) return;
     window.isIndoorMode = false;
+    document.body.classList.remove('indoor-active');
     if (indoorRoot) indoorRoot.visible = false;
     savedSceneVisibility.forEach(({ obj, visible }) => { obj.visible = visible; });
     savedSceneVisibility = [];
@@ -1626,24 +1631,71 @@
     }
   }
 
+  function isIndoorMobile() {
+    return window.innerWidth <= 768;
+  }
+
+  function getActiveFloorTag() {
+    if (currentBuildingKey === 'ab1') return 'GF';
+    if (ab2FloorView === '1') return 'F1';
+    if (ab2FloorView === '2') return 'F2';
+    if (ab2FloorView === 'exploded') return 'Exploded';
+    return 'All Floors';
+  }
+
+  function updateIndoorSheetSummary() {
+    const minTextEl = document.getElementById('indoor-min-text');
+    if (!minTextEl) return;
+    const bLabel = currentBuildingKey === 'ab2' ? 'AB-2' : 'AB-1';
+    const floorTag = getActiveFloorTag();
+    const dist = document.getElementById('indoor-stat-dist')?.textContent || '';
+    const statsVisible = !document.getElementById('indoor-stats')?.classList.contains('hidden');
+    minTextEl.textContent = (statsVisible && dist && dist !== '0 m')
+      ? `${bLabel} • ${floorTag} • ${dist}`
+      : `${bLabel} • ${floorTag}`;
+  }
+
+  function setIndoorMinimized(minimized) {
+    const panel = document.getElementById('indoor-panel');
+    const pill = document.getElementById('indoor-min-pill');
+    const header = document.getElementById('indoor-desktop-header');
+    const body = document.getElementById('indoor-sheet-body');
+    if (!panel) return;
+    const isMin = Boolean(minimized);
+    panel.classList.toggle('indoor-minimized', isMin);
+    panel.classList.remove('sheet-collapsed');
+    // Direct inline style safety guarantees zero CSS override conflicts on mobile or desktop
+    if (pill) pill.style.display = isMin ? 'flex' : 'none';
+    if (header) header.style.display = isMin ? 'none' : 'flex';
+    if (body) body.style.display = isMin ? 'none' : 'block';
+    updateIndoorSheetSummary();
+  }
+
   function bindIndoorUI() {
     const startSel = document.getElementById('indoor-start'), endSel = document.getElementById('indoor-end');
-    if (startSel) startSel.onchange = computeIndoorRoute;
-    if (endSel) endSel.onchange = computeIndoorRoute;
-    document.getElementById('indoor-route-btn')?.addEventListener('click', computeIndoorRoute);
+    if (startSel) startSel.onchange = () => { computeIndoorRoute(); updateIndoorSheetSummary(); };
+    if (endSel) endSel.onchange = () => { computeIndoorRoute(); updateIndoorSheetSummary(); };
+    document.getElementById('indoor-route-btn')?.addEventListener('click', () => {
+      computeIndoorRoute();
+      updateIndoorSheetSummary();
+      if (isIndoorMobile()) setIndoorMinimized(true);
+    });
+    document.getElementById('btn-indoor-minimize')?.addEventListener('click', () => setIndoorMinimized(true));
+    document.getElementById('btn-indoor-expand')?.addEventListener('click', () => setIndoorMinimized(false));
+    document.getElementById('btn-indoor-min-exit')?.addEventListener('click', exitIndoorMode);
+    document.getElementById('mobile-indoor-exit')?.addEventListener('click', exitIndoorMode);
     document.getElementById('indoor-swap')?.addEventListener('click', () => {
-      if (!startSel || !endSel) return; const t = startSel.value; startSel.value = endSel.value; endSel.value = t; computeIndoorRoute();
+      if (!startSel || !endSel) return; const t = startSel.value; startSel.value = endSel.value; endSel.value = t; computeIndoorRoute(); updateIndoorSheetSummary();
     });
     document.getElementById('indoor-accessible-toggle')?.addEventListener('change', (e) => {
-      accessibleOnly = Boolean(e.target.checked); computeIndoorRoute();
+      accessibleOnly = Boolean(e.target.checked); computeIndoorRoute(); updateIndoorSheetSummary();
       showToast(accessibleOnly ? 'Accessible Route (Lift / Step-Free) ON' : 'Standard shortest route ON');
     });
-    document.getElementById('indoor-set-start')?.addEventListener('click', () => { if (clickedRoom && startSel) { startSel.value = clickedRoom.id; computeIndoorRoute(); } });
-    document.getElementById('indoor-set-end')?.addEventListener('click', () => { if (clickedRoom && endSel) { endSel.value = clickedRoom.id; computeIndoorRoute(); } });
+    document.getElementById('indoor-set-start')?.addEventListener('click', () => { if (clickedRoom && startSel) { startSel.value = clickedRoom.id; computeIndoorRoute(); updateIndoorSheetSummary(); } });
+    document.getElementById('indoor-set-end')?.addEventListener('click', () => { if (clickedRoom && endSel) { endSel.value = clickedRoom.id; computeIndoorRoute(); updateIndoorSheetSummary(); } });
     document.querySelectorAll('.indoor-bldg-btn').forEach((b) => b.addEventListener('click', () => enterIndoorMode(b.dataset.bldg)));
-    document.querySelectorAll('.ab2-floor-btn').forEach((b) => b.addEventListener('click', () => applyAB2FloorView(b.dataset.ab2floor, true)));
+    document.querySelectorAll('.ab2-floor-btn').forEach((b) => b.addEventListener('click', () => { applyAB2FloorView(b.dataset.ab2floor, true); updateIndoorSheetSummary(); }));
     document.querySelectorAll('.indoor-floor-btn').forEach((b) => b.addEventListener('click', () => setIndoorFloor(b.dataset.floor, true)));
-    document.getElementById('btn-indoor-exit')?.addEventListener('click', exitIndoorMode);
     document.getElementById('btn-indoor-exit-bottom')?.addEventListener('click', exitIndoorMode);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; });

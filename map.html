@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=8">
   <style>
   #walkRouteBtn {
     margin-top: 0.75rem;
@@ -77,26 +77,29 @@
   <div id="pin-container"></div>
 
   <!-- Top Bar -->
-  <div class="fixed top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
-    <div class="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900/85 backdrop-blur-xl border border-white/15 px-4 py-2.5 shadow-2xl">
-      <a href="index.html" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-cyan-500 hover:text-slate-950 text-xs font-semibold text-slate-200 transition" title="Back to Home">
-        &larr; Home
-      </a>
-      <div class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-400 font-bold">
-        3D
-      </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="font-bold text-sm tracking-tight">IIIT Kottayam</span>
-          <span id="status-badge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-            LOADING GLB...
-          </span>
+  <div id="top-bar" class="fixed top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+    <div id="brand-card" class="pointer-events-auto flex items-center gap-3 rounded-2xl bg-slate-900/90 backdrop-blur-xl border border-white/15 px-4 py-2.5 shadow-2xl">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <a href="index.html" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-cyan-500 hover:text-slate-950 text-xs font-semibold text-slate-200 transition whitespace-nowrap" title="Back to Home">
+          &larr; Home
+        </a>
+        <div id="brand-logo-box" class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-400 font-bold shrink-0">
+          3D
         </div>
-        <div class="text-[11px] text-slate-400">Valavoor Campus • Dijkstra Wayfinding &amp; Decor</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-sm tracking-tight truncate">IIIT Kottayam</span>
+            <span id="status-badge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              LOADING GLB...
+            </span>
+          </div>
+          <div id="brand-subtitle" class="text-[11px] text-slate-400">Valavoor Campus • Dijkstra Wayfinding &amp; Decor</div>
+        </div>
       </div>
+      <button id="mobile-indoor-exit" type="button" title="Exit Indoor View">&larr; Exit</button>
     </div>
 
-    <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-2xl bg-slate-900/85 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl">
+    <div id="top-controls" class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2 rounded-2xl bg-slate-900/90 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl">
       <button id="btn-day" title="Day Mode (D)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500 text-slate-950 transition">Day</button>
       <button id="btn-night" title="Night Mode (D)" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/10 transition">Night</button>
       <button id="btn-decor" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 text-slate-300 border border-white/15 transition">Decor: OFF</button>
@@ -112,9 +115,17 @@
     </div>
   </div>
 
-  <!-- Left Dijkstra Navigation Drawer -->
-  <div id="nav-drawer" class="fixed top-24 left-4 z-20 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900/85 backdrop-blur-xl border border-white/15 p-4 shadow-2xl transition-all">
-    <div class="flex items-center justify-between gap-2">
+  <!-- Left Dijkstra Navigation Drawer (Collapsible Bottom Sheet on Mobile) -->
+  <div id="nav-drawer" class="fixed top-24 left-4 z-20 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900/90 backdrop-blur-xl border border-white/15 p-4 shadow-2xl transition-all">
+    <button id="outdoor-sheet-handle" type="button" class="mobile-sheet-handle" aria-label="Toggle route panel">
+      <span class="sheet-grip"></span>
+      <span class="sheet-handle-row">
+        <span id="outdoor-sheet-summary" class="text-xs font-bold text-cyan-300 truncate">Campus Routing</span>
+        <span id="outdoor-sheet-toggle-label" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-200 border border-cyan-400/35 whitespace-nowrap">Route &#9650;</span>
+      </span>
+    </button>
+
+    <div id="nav-drawer-header" class="flex items-center justify-between gap-2">
       <div class="text-xs font-bold uppercase tracking-wider text-cyan-400">Dijkstra Shortest Path</div>
       <button
         id="btn-drawer-toggle"
@@ -235,20 +246,40 @@
     </button>
   </div>
 
-  <!-- Indoor Navigation Panel (AB-2 Featured Diorama & AB-1 PoC) -->
-  <div id="indoor-panel" class="hidden fixed top-24 left-4 z-30 w-80 max-w-[calc(100vw-2rem)] max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl bg-slate-900/92 backdrop-blur-xl border border-cyan-400/35 p-4 shadow-2xl">
-    <div class="flex items-center justify-between gap-2">
+  <!-- Indoor Navigation Panel (AB-2 Featured Diorama & AB-1 Ground Floor • Minimize Pill + Bottom Sheet) -->
+  <div id="indoor-panel" class="hidden fixed top-24 left-4 z-30 w-80 max-w-[calc(100vw-2rem)] max-h-[75vh] overflow-y-auto rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-cyan-400/35 p-4 shadow-2xl">
+    <!-- Compact Floating Minimized Pill (Visible when .indoor-minimized is active) -->
+    <div id="indoor-min-pill" class="hidden items-center gap-2 whitespace-nowrap">
+      <span id="indoor-min-text" class="text-xs font-bold text-cyan-200 truncate max-w-[52vw]">AB-2 • All Floors</span>
+      <button
+        id="btn-indoor-expand"
+        type="button"
+        title="Expand Indoor Panel"
+        class="px-2.5 py-1 rounded-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-[11px] font-bold transition"
+      >Expand &#x2922;</button>
+      <button
+        id="btn-indoor-min-exit"
+        type="button"
+        title="Exit to Outdoor Map"
+        aria-label="Exit to Outdoor Map"
+        class="w-6 h-6 rounded-full bg-rose-500/25 hover:bg-rose-500/45 text-rose-200 border border-rose-400/35 text-xs font-bold flex items-center justify-center transition"
+      >&times;</button>
+    </div>
+
+    <div id="indoor-desktop-header" class="flex items-center justify-between gap-2">
       <div>
         <div id="indoor-subtitle" class="text-[10px] font-mono uppercase tracking-wider text-cyan-300">1st Floor • Interactive Diorama</div>
         <div id="indoor-title" class="text-sm font-bold text-white leading-tight">Academic Block - 2</div>
       </div>
       <button
-        id="btn-indoor-exit"
+        id="btn-indoor-minimize"
         type="button"
-        title="Exit Indoor View (Esc)"
-        class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/30 text-[11px] font-semibold transition"
-      >Exit</button>
+        title="Minimize Indoor Panel"
+        class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-100 border border-white/20 text-[11px] font-semibold transition whitespace-nowrap"
+      >&mdash; Hide</button>
     </div>
+
+    <div id="indoor-sheet-body">
 
     <!-- Quick Indoor Building Switcher (AB-1 / AB-2) -->
     <div class="mt-2.5 flex gap-1.5">
@@ -351,6 +382,7 @@
     >
       &larr; Exit to Outdoor Map
     </button>
+    </div>
   </div>
 
   <!-- Bottom Filter Controls & Building Quick-Select Strip -->
@@ -385,9 +417,9 @@
   <script src="js/buildings-info.js"></script>
   <script src="js/campus.js"></script>
   <script src="js/dijkstra.js"></script>
-  <script src="js/ui.js?v=6"></script>
-  <script src="js/events.js?v=6"></script>
-  <script src="js/indoor-nav.js?v=6"></script>
+  <script src="js/ui.js?v=8"></script>
+  <script src="js/events.js?v=8"></script>
+  <script src="js/indoor-nav.js?v=8"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

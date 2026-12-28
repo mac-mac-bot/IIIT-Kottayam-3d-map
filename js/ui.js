@@ -202,3 +202,76 @@
         }
       });
     }
+
+    // Mobile Bottom-Sheet Controls for Outdoor Drawer (<= 768px only; desktop untouched)
+    function isMobileViewport() {
+      return window.matchMedia && window.matchMedia('(max-width: 768px)').matches;
+    }
+
+    function updateOutdoorSheetSummary() {
+      const sumEl = document.getElementById('outdoor-sheet-summary');
+      if (!sumEl) return;
+      const dist = document.getElementById('stat-dist')?.textContent || '';
+      const time = document.getElementById('stat-time')?.textContent || '';
+      const statsHidden = document.getElementById('route-stats')?.classList.contains('hidden');
+      if (!statsHidden && dist && time) {
+        sumEl.textContent = `${dist} • ${time} walk`;
+      } else {
+        sumEl.textContent = 'Campus Routing';
+      }
+    }
+
+    function setOutdoorSheetCollapsed(collapsed) {
+      const drawer = document.getElementById('nav-drawer');
+      const label = document.getElementById('outdoor-sheet-toggle-label');
+      if (!drawer) return;
+      drawer.classList.toggle('sheet-collapsed', Boolean(collapsed));
+      document.body.classList.toggle('outdoor-sheet-open', !collapsed && isMobileViewport());
+      if (label) {
+        const hasStats = !document.getElementById('route-stats')?.classList.contains('hidden');
+        label.textContent = collapsed ? (hasStats ? 'Steps ▲' : 'Route ▲') : 'Hide ▼';
+      }
+      updateOutdoorSheetSummary();
+    }
+
+    function initOutdoorMobileSheet() {
+      const handle = document.getElementById('outdoor-sheet-handle');
+      const drawer = document.getElementById('nav-drawer');
+      const routeBtn = document.getElementById('btn-route');
+      if (!drawer) return;
+
+      if (isMobileViewport()) {
+        setOutdoorSheetCollapsed(true);
+      } else {
+        drawer.classList.remove('sheet-collapsed');
+        document.body.classList.remove('outdoor-sheet-open');
+      }
+
+      if (handle) {
+        handle.addEventListener('click', () => {
+          setOutdoorSheetCollapsed(!drawer.classList.contains('sheet-collapsed'));
+        });
+      }
+
+      if (routeBtn) {
+        routeBtn.addEventListener('click', () => {
+          setTimeout(() => {
+            updateOutdoorSheetSummary();
+            if (isMobileViewport()) setOutdoorSheetCollapsed(true);
+          }, 60);
+        });
+      }
+
+      window.addEventListener('resize', () => {
+        if (!isMobileViewport()) {
+          drawer.classList.remove('sheet-collapsed');
+          document.body.classList.remove('outdoor-sheet-open');
+        }
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initOutdoorMobileSheet);
+    } else {
+      initOutdoorMobileSheet();
+    }

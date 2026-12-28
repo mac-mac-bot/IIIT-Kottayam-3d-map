@@ -1,6 +1,25 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #070d19; }
-    #canvas-container { position: fixed; inset: 0; z-index: 1; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070d19;
+      overscroll-behavior: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      touch-action: none;
+    }
+    #canvas-container canvas {
+      touch-action: none;
+      display: block;
+    }
+
     #pin-container { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
     .campus-pin {
       position: absolute;
@@ -10,3 +29,281 @@
       transition: transform 0.15s ease, background-color 0.15s ease;
     }
     .campus-pin:hover { transform: translate(-50%, -105%) scale(1.08); z-index: 20; }
+
+    /* Rich dark glass panels for crisp readability over bright white 3D floors (Desktop + Mobile) */
+    #brand-card,
+    #top-controls,
+    #nav-drawer,
+    #indoor-panel,
+    #info-card {
+      background: rgba(11, 18, 32, 0.92) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-color: rgba(148, 163, 184, 0.28) !important;
+    }
+
+    #indoor-panel .ab2-floor-btn,
+    #indoor-panel .indoor-floor-btn,
+    #indoor-panel .indoor-bldg-btn {
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    }
+
+    #indoor-panel select,
+    #nav-drawer select {
+      background-color: rgba(15, 23, 42, 0.96);
+      border-color: rgba(148, 163, 184, 0.3);
+      color: #f8fafc;
+    }
+
+    /* Completely hide outdoor HUD chrome while Indoor Mode is active (Desktop + Mobile) */
+    body.indoor-active #top-controls,
+    body.indoor-active #status-badge,
+    body.indoor-active #brand-subtitle,
+    body.indoor-active #nav-drawer,
+    body.indoor-active #bottom-dock,
+    body.indoor-active #info-card,
+    body.indoor-active #pin-container {
+      display: none !important;
+    }
+
+    /* Unified Indoor Panel Minimize Pill (Desktop + Mobile) */
+    #indoor-panel {
+      max-height: 75vh !important;
+      overflow-y: auto !important;
+      background: rgba(11, 18, 32, 0.92) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    #indoor-panel.indoor-minimized {
+      top: auto !important;
+      bottom: 16px !important;
+      left: 16px !important;
+      right: auto !important;
+      width: fit-content !important;
+      max-width: calc(100vw - 32px) !important;
+      max-height: none !important;
+      overflow: hidden !important;
+      padding: 8px 12px !important;
+      border-radius: 9999px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55) !important;
+    }
+
+    #indoor-panel.indoor-minimized #indoor-desktop-header,
+    #indoor-panel.indoor-minimized #indoor-sheet-body {
+      display: none !important;
+    }
+
+    #indoor-panel.indoor-minimized #indoor-min-pill {
+      display: flex !important;
+    }
+
+    #indoor-panel:not(.indoor-minimized) #indoor-min-pill {
+      display: none !important;
+    }
+
+    /* Mobile-only elements hidden on desktop (> 768px) */
+    .mobile-sheet-handle,
+    #mobile-indoor-exit {
+      display: none;
+    }
+
+    body.indoor-active #mobile-indoor-exit {
+      display: inline-flex;
+    }
+
+    /* Subtle scrollbar styling for indoor panel & bottom chip rows */
+    #indoor-panel::-webkit-scrollbar,
+    #indoor-directions::-webkit-scrollbar,
+    #top-controls::-webkit-scrollbar,
+    #building-bar::-webkit-scrollbar,
+    #zone-chips::-webkit-scrollbar {
+      width: 4px;
+      height: 4px;
+    }
+    #indoor-panel::-webkit-scrollbar-thumb,
+    #indoor-directions::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+    }
+
+    /* =========================================================================
+       MOBILE RESPONSIVE GOOGLE-MAPS-STYLE BOTTOM SHEETS (<= 768px)
+       Desktop (> 768px) layout remains 100% unchanged!
+       ========================================================================= */
+    @media (max-width: 768px) {
+      /* Compact slim single-row top navbar */
+      #top-bar {
+        top: 0.5rem !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.4rem !important;
+        flex-direction: column;
+        align-items: stretch !important;
+      }
+
+      #brand-card {
+        width: 100%;
+        padding: 0.45rem 0.65rem !important;
+        border-radius: 14px !important;
+        gap: 0.5rem !important;
+        justify-content: space-between;
+      }
+
+      #brand-logo-box {
+        width: 1.9rem !important;
+        height: 1.9rem !important;
+        font-size: 0.72rem !important;
+        border-radius: 0.55rem !important;
+      }
+
+      #brand-subtitle,
+      #status-badge {
+        display: none !important;
+      }
+
+      #top-controls {
+        width: 100%;
+        flex-wrap: nowrap !important;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 0.3rem !important;
+        border-radius: 12px !important;
+        gap: 0.35rem !important;
+      }
+
+      #top-controls > button,
+      #top-controls > label {
+        flex-shrink: 0;
+        padding: 0.38rem 0.65rem !important;
+        font-size: 0.7rem !important;
+        white-space: nowrap;
+      }
+
+      /* Mobile bottom-sheet drag/toggle handle bars */
+      .mobile-sheet-handle {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.35rem;
+        width: 100%;
+        padding: 0.5rem 0.85rem 0.45rem;
+        cursor: pointer;
+        background: transparent;
+        border: none;
+        color: #f1f5f9;
+        text-align: left;
+      }
+
+      .sheet-grip {
+        width: 38px;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(148, 163, 184, 0.55);
+      }
+
+      .sheet-handle-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+      }
+
+      /* Expanded mobile indoor panel: fits cleanly with 75vh cap & dark glass readability */
+      #indoor-panel:not(.indoor-minimized) {
+        top: auto !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        bottom: 0.5rem !important;
+        width: auto !important;
+        max-width: calc(100vw - 1rem) !important;
+        max-height: 75vh !important;
+        padding: 0.85rem 0.9rem !important;
+        border-radius: 18px !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        z-index: 35 !important;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6) !important;
+      }
+
+      /* Bottom-docked Outdoor Sheet */
+      #nav-drawer {
+        top: auto !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        border-radius: 18px 18px 0 0 !important;
+        border-bottom: none !important;
+        border-left: none !important;
+        border-right: none !important;
+        padding: 0 0.9rem 0.85rem !important;
+        max-height: 62vh;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        z-index: 35 !important;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.55) !important;
+        transition: max-height 0.24s ease;
+      }
+
+      /* Hide desktop-only header toggle button inside mobile outdoor sheet */
+      #nav-drawer-header {
+        display: none !important;
+      }
+
+      /* Collapsed state for outdoor sheet: slim ~64px bottom bar leaving 85%+ map visible! */
+      #nav-drawer.sheet-collapsed {
+        max-height: 70px !important;
+        overflow: hidden !important;
+        padding-bottom: 0.35rem !important;
+      }
+
+      #nav-drawer.sheet-collapsed #drawer-body {
+        display: none !important;
+      }
+
+      /* Hide outdoor bottom filter dock while outdoor drawer is expanded so nothing collides */
+      body.outdoor-sheet-open #bottom-dock {
+        display: none !important;
+      }
+
+      /* Keep outdoor quick-select dock compactly perched right above collapsed sheet */
+      #bottom-dock {
+        bottom: 4.9rem !important;
+        left: 0.5rem !important;
+        right: 0.5rem !important;
+        gap: 0.35rem !important;
+      }
+
+      #info-card {
+        left: 0.65rem !important;
+        right: 0.65rem !important;
+        bottom: 5.1rem !important;
+        width: auto !important;
+        max-width: none !important;
+        padding: 0.85rem !important;
+        z-index: 38 !important;
+      }
+
+      #toast {
+        bottom: 5.2rem !important;
+        max-width: calc(100vw - 1.5rem);
+        text-align: center;
+      }
+
+      #mobile-indoor-exit {
+        padding: 0.32rem 0.65rem;
+        border-radius: 0.6rem;
+        font-size: 0.7rem;
+        font-weight: 700;
+        background: rgba(244, 63, 94, 0.22);
+        color: #fecdd3;
+        border: 1px solid rgba(251, 113, 133, 0.45);
+        align-items: center;
+        gap: 0.25rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+    }
