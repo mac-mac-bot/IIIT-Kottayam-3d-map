@@ -9,7 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
-  <link rel="stylesheet" href="css/style.css?v=8">
+  <link rel="stylesheet" href="css/style.css?v=9">
   <style>
   #walkRouteBtn {
     margin-top: 0.75rem;
@@ -268,7 +268,7 @@
 
     <div id="indoor-desktop-header" class="flex items-center justify-between gap-2">
       <div>
-        <div id="indoor-subtitle" class="text-[10px] font-mono uppercase tracking-wider text-cyan-300">1st Floor • Interactive Diorama</div>
+        <div id="indoor-subtitle" class="text-[10px] font-mono uppercase tracking-wider text-cyan-300">1st, 2nd &amp; 3rd Floor &bull; Triple-Height Voids</div>
         <div id="indoor-title" class="text-sm font-bold text-white leading-tight">Academic Block - 2</div>
       </div>
       <button
@@ -287,14 +287,17 @@
       <button type="button" data-bldg="ab2" class="indoor-bldg-btn flex-1 py-1 rounded-lg text-[10px] font-bold bg-cyan-500 text-slate-950 transition">AB-2</button>
     </div>
 
-    <!-- AB-2 Multi-Floor Switcher HUD (All Floors / 1st / 2nd / Exploded) -->
+    <!-- AB-2 Multi-Floor Switcher HUD (All Floors / Exploded / 1st / 2nd / 3rd) -->
     <div id="ab2-floor-switcher" class="mt-3">
       <div class="text-[10px] uppercase tracking-wider text-slate-400 mb-1.5">Floor View</div>
       <div class="grid grid-cols-2 gap-1.5">
-        <button type="button" data-ab2floor="all" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-bold bg-cyan-500 text-slate-950 transition">All Floors (3D)</button>
-        <button type="button" data-ab2floor="exploded" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 transition">Exploded View</button>
-        <button type="button" data-ab2floor="1" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 transition">1st Floor</button>
-        <button type="button" data-ab2floor="2" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 transition">2nd Floor</button>
+        <button type="button" data-ab2floor="all" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-bold bg-cyan-500 text-slate-950 whitespace-nowrap transition">All Floors (3D)</button>
+        <button type="button" data-ab2floor="exploded" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 whitespace-nowrap transition">Exploded View</button>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 mt-1.5">
+        <button type="button" data-ab2floor="1" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 whitespace-nowrap transition">1st Floor</button>
+        <button type="button" data-ab2floor="2" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 whitespace-nowrap transition">2nd Floor</button>
+        <button type="button" data-ab2floor="3" class="ab2-floor-btn py-1.5 px-1 rounded-lg text-[10px] font-semibold bg-white/10 text-slate-200 hover:bg-white/20 whitespace-nowrap transition">3rd Floor</button>
       </div>
     </div>
 
@@ -419,7 +422,7 @@
   <script src="js/dijkstra.js"></script>
   <script src="js/ui.js?v=8"></script>
   <script src="js/events.js?v=8"></script>
-  <script src="js/indoor-nav.js?v=8"></script>
+  <script src="js/indoor-nav.js?v=9"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
