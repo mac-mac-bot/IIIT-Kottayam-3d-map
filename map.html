@@ -553,6 +553,41 @@
       <button id="cors-btn-clear" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-rose-500/25 hover:text-rose-200 border border-white/15 text-[10px] font-semibold text-slate-200 transition">Clear</button>
     </div>
 
+    <!-- Live Phone GPS vs. CORS RTK Accuracy Simulation -->
+    <div class="mt-2.5 pt-2.5 border-t border-white/10">
+      <div class="flex gap-1.5">
+        <button id="cors-btn-sim" type="button" class="flex-1 py-1.5 px-2 rounded-lg bg-gradient-to-r from-cyan-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 text-[10px] font-extrabold shadow transition whitespace-nowrap">&#128752; Simulate GPS vs. CORS</button>
+        <button id="cors-btn-sim-reset" type="button" title="Reset simulation" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[10px] font-bold text-slate-200 transition">&#8634;</button>
+      </div>
+      <div id="cors-sim-readout" class="hidden mt-2">
+        <div class="grid grid-cols-2 gap-1.5">
+          <div class="rounded-lg bg-rose-500/10 border border-orange-400/40 p-2">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-orange-300">Phone GPS</div>
+            <div id="sim-gps-acc" class="text-xs font-mono font-extrabold text-rose-200 mt-0.5">~6.4 m</div>
+            <div class="text-[9px] text-orange-200/80">Single Fix</div>
+          </div>
+          <div class="rounded-lg bg-cyan-500/10 border border-cyan-400/45 p-2">
+            <div class="text-[9px] font-bold uppercase tracking-wider text-cyan-300">CORS RTK (MTTA)</div>
+            <div id="sim-rtk-acc" class="text-xs font-mono font-extrabold text-cyan-100 mt-0.5">0.03 m</div>
+            <div class="text-[9px] text-emerald-300 font-semibold">RTK Fix</div>
+          </div>
+        </div>
+        <div class="mt-1.5 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+          <div id="sim-progress-fill" class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-[width] duration-100" style="width: 0%"></div>
+        </div>
+        <div class="mt-1 text-[9px] text-slate-400 text-center italic">Simulation Demo (no physical rover attached)</div>
+      </div>
+    </div>
+
+    <!-- Live Device GPS Location Tracking -->
+    <div class="mt-2.5 pt-2.5 border-t border-white/10">
+      <div class="flex gap-1.5">
+        <button id="cors-btn-live" type="button" class="flex-1 py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/35 text-[10px] font-bold transition whitespace-nowrap">&#128205; Live Location: OFF</button>
+        <button id="cors-btn-center" type="button" class="hidden py-1.5 px-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-[10px] font-extrabold transition whitespace-nowrap">&#9678; Center on Me</button>
+      </div>
+      <div id="cors-live-status" class="hidden mt-1.5 rounded-lg bg-slate-950/80 border border-sky-400/30 p-2 text-[10px] font-mono text-slate-200 leading-snug"></div>
+    </div>
+
     <div id="cors-detail" class="hidden mt-2.5 rounded-xl bg-slate-950/80 border border-emerald-400/30 p-2.5"></div>
     <div id="cors-list" class="mt-2.5 space-y-1.5 max-h-48 overflow-y-auto"></div>
   </div>
@@ -570,7 +605,7 @@
   <script src="js/events.js?v=10"></script>
   <script src="js/indoor-nav.js?v=16"></script>
   <script src="js/cross-nav.js?v=1"></script>
-  <script src="js/cors-bridge.js?v=1"></script>
+  <script src="js/cors-bridge.js?v=3"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

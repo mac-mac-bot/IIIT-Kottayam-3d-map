@@ -515,6 +515,522 @@
     }
   }
 
+  // =========================================================================
+  // PHONE GPS vs. SURVEY OF INDIA CORS RTK (MTTA) LIVE SIMULATION
+  // =========================================================================
+  const SIM_Y_OFFSET = 0.40;
+  const SIM_DURATION_SEC = 22.0;
+  const simGroup = new THREE.Group();
+  simGroup.name = 'CORS_RTK_Simulation';
+  simGroup.visible = false;
+
+  const sim = {
+    active: false,
+    paused: false,
+    progress: 0,      // 0..1 along road curve
+    lastTs: 0,
+    rafId: null,
+    curve: null,
+    gpsDot: null,
+    gpsRing: null,
+    gpsLabel: null,
+    rtkDot: null,
+    rtkRing: null,
+    rtkLabel: null,
+    errLine: null,
+    gpsTrailLine: null,
+    rtkTrailLine: null,
+    gpsTrailPts: [],
+    rtkTrailPts: [],
+    driftSeed: 0,
+    lastUiUpdate: 0,
+    lastDriftErr: 6.4,
+    driftX: 0,
+    driftZ: 0,
+    targetDriftX: 0,
+    targetDriftZ: 0,
+    nextDriftAt: 0,
+  };
+
+  function findGraphKeyMatch(candidates) {
+    if (typeof graphNodes === 'undefined' || !graphNodes || !graphNodes.size) return null;
+    for (const c of candidates) {
+      if (graphNodes.has(c)) return c;
+    }
+    const keys = Array.from(graphNodes.keys());
+    for (const c of candidates) {
+      const cn = c.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const hit = keys.find((k) => {
+        const kn = k.toLowerCase().replace(/[^a-z0-9]/g, '');
+        return kn === cn || kn.includes(cn);
+      });
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  function buildSimRoadPath() {
+    terrainMeshesCache = null;
+    const rawPts = [];
+
+    // 1. Prefer REAL road graph shortest path: Main Entrance -> Academic Block - 1
+    const startKey = findGraphKeyMatch(['J_MAIN_GATE', 'b_Main Entrance', 'Main Entrance']);
+    const endKey = findGraphKeyMatch(['J_AB1_WEST', 'b_Academic Block - 1', 'Academic Block - 1']);
+
+    if (startKey && endKey && typeof graphNodes !== 'undefined' && graphNodes.size) {
+      const dist = new Map(), prev = new Map(), vis = new Set(), pq = [{ id: startKey, d: 0 }];
+      graphNodes.forEach((_, id) => dist.set(id, Infinity));
+      dist.set(startKey, 0);
+      while (pq.length) {
+        pq.sort((a, b) => a.d - b.d);
+        const { id: curr } = pq.shift();
+        if (vis.has(curr)) continue;
+        vis.add(curr);
+        if (curr === endKey) break;
+        const node = graphNodes.get(curr);
+        if (!node || !node.neighbors) continue;
+        node.neighbors.forEach((w, nb) => {
+          if (vis.has(nb)) return;
+          if (nb.startsWith('b_') && nb !== endKey && nb !== startKey) return;
+          const cand = dist.get(curr) + w;
+          if (cand < dist.get(nb)) { dist.set(nb, cand); prev.set(nb, curr); pq.push({ id: nb, d: cand }); }
+        });
+      }
+      if (dist.get(endKey) < Infinity) {
+        let cur = endKey;
+        while (cur) {
+          const n = graphNodes.get(cur);
+          if (n && n.pos) rawPts.unshift(new THREE.Vector3(n.pos.x, n.pos.y, n.pos.z));
+          cur = prev.get(cur);
+        }
+      }
+    }
+
+    // 2. Fallback to active outdoor routeCurve if road keys weren't found
+    if (rawPts.length < 2 && typeof routeCurve !== 'undefined' && routeCurve) {
+      const samples = routeCurve.getPoints(32);
+      samples.forEach((p) => rawPts.push(p.clone()));
+    }
+
+    // 3. Final calibrated fallback centerline (Main Gate road -> Academic Block - 1)
+    if (rawPts.length < 2) {
+      [
+        [-220, -155], [-120, -105], [-20, -45], [85, 8],
+        [185, 42], [295, 62], [395, 76], [448, 82],
+      ].forEach(([x, z]) => rawPts.push(new THREE.Vector3(x, 35, z)));
+    }
+
+    // Raycast every path vertex flush onto Terrain (+0.40 vertical offset)
+    const grounded = rawPts.map((p) => {
+      const y = sampleTerrainY(p.x, p.z) - CAMPUS_GEO.yOffset + SIM_Y_OFFSET;
+      return new THREE.Vector3(p.x, y, p.z);
+    });
+    sim.curve = new THREE.CatmullRomCurve3(grounded, false, 'catmullrom', 0.12);
+    return grounded;
+  }
+
+  function ensureSimObjects() {
+    ensureGroupAttached();
+    if (typeof scene !== 'undefined' && simGroup.parent !== scene) scene.add(simGroup);
+    if (sim.gpsDot) return;
+
+    // Phone GPS Dot (Red/Orange + wide multipath error ring + faded trail)
+    const gpsMat = new THREE.MeshStandardMaterial({ color: '#f97316', emissive: '#ef4444', emissiveIntensity: 1.8, roughness: 0.25 });
+    sim.gpsDot = new THREE.Mesh(new THREE.SphereGeometry(2.6, 16, 16), gpsMat);
+    sim.gpsRing = new THREE.Mesh(
+      new THREE.RingGeometry(5.6, 6.8, 32),
+      new THREE.MeshBasicMaterial({ color: '#f97316', transparent: true, opacity: 0.52, side: THREE.DoubleSide })
+    );
+    sim.gpsRing.rotation.x = -Math.PI / 2;
+    sim.gpsLabel = createCorsLabelSprite('Phone GPS (~6.4 m)', '#f97316');
+    sim.gpsLabel.scale.set(24, 4.8, 1);
+
+    // CORS / RTK Dot (Cyan + tight precision ring + crisp trail)
+    const rtkMat = new THREE.MeshStandardMaterial({ color: '#22d3ee', emissive: '#06b6d4', emissiveIntensity: 2.0, roughness: 0.2 });
+    sim.rtkDot = new THREE.Mesh(new THREE.SphereGeometry(2.5, 16, 16), rtkMat);
+    sim.rtkRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.0, 4.0, 32),
+      new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    sim.rtkRing.rotation.x = -Math.PI / 2;
+    sim.rtkLabel = createCorsLabelSprite('CORS RTK (0.03 m)', '#22d3ee');
+    sim.rtkLabel.scale.set(24, 4.8, 1);
+
+    // Live error-gap connector line between Phone GPS & CORS RTK
+    sim.errLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
+      new THREE.LineBasicMaterial({ color: '#fb7185', transparent: true, opacity: 0.9 })
+    );
+
+    // Trails
+    sim.gpsTrailLine = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.48 })
+    );
+    sim.rtkTrailLine = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.98 })
+    );
+
+    simGroup.add(
+      sim.gpsTrailLine, sim.rtkTrailLine, sim.errLine,
+      sim.gpsRing, sim.gpsDot, sim.gpsLabel,
+      sim.rtkRing, sim.rtkDot, sim.rtkLabel
+    );
+  }
+
+  function updateSimButtonUI() {
+    const btn = document.getElementById('cors-btn-sim');
+    const readout = document.getElementById('cors-sim-readout');
+    if (btn) {
+      if (!sim.active) btn.textContent = '🛰️ Simulate GPS vs. CORS';
+      else if (sim.paused) btn.textContent = '▶ Resume Simulation';
+      else btn.textContent = '⏸ Pause Simulation';
+    }
+    if (readout) readout.classList.toggle('hidden', !sim.active && sim.progress === 0);
+  }
+
+  function updateSimPositions(nowMs) {
+    if (!sim.curve || !sim.gpsDot) return;
+    const t = Math.max(0, Math.min(1, sim.progress));
+    const basePos = sim.curve.getPointAt(t);
+    const tangent = sim.curve.getTangentAt(Math.min(0.999, t)).normalize();
+    const perp = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+
+    // Exact centerline CORS RTK (MTTA NRTK Fix: ±0.03 m)
+    const rtkX = basePos.x + (Math.random() - 0.5) * 0.03;
+    const rtkZ = basePos.z + (Math.random() - 0.5) * 0.03;
+    const rtkY = sampleTerrainY(rtkX, rtkZ) - CAMPUS_GEO.yOffset + SIM_Y_OFFSET;
+
+    // Realistic Phone GPS multipath drift (±4 to 9 m horizontal noise jumping off-road!)
+    if (nowMs >= sim.nextDriftAt) {
+      const mag = 4.2 + Math.random() * 4.8; // 4.2m .. 9.0m
+      const sign = Math.random() < 0.5 ? -1 : 1;
+      const alongJitter = (Math.random() - 0.5) * 2.8;
+      sim.targetDriftX = perp.x * mag * sign + tangent.x * alongJitter;
+      sim.targetDriftZ = perp.z * mag * sign + tangent.z * alongJitter;
+      sim.nextDriftAt = nowMs + 420 + Math.random() * 380;
+    }
+    sim.driftX += (sim.targetDriftX - sim.driftX) * 0.14;
+    sim.driftZ += (sim.targetDriftZ - sim.driftZ) * 0.14;
+
+    const gpsX = basePos.x + sim.driftX;
+    const gpsZ = basePos.z + sim.driftZ;
+    const gpsY = sampleTerrainY(gpsX, gpsZ) - CAMPUS_GEO.yOffset + SIM_Y_OFFSET;
+    const errMeters = Math.hypot(gpsX - rtkX, gpsZ - rtkZ);
+    sim.lastDriftErr = Math.max(3.8, Math.min(9.6, errMeters));
+
+    // Place 3D dots, rings & labels
+    sim.rtkDot.position.set(rtkX, rtkY + 2.3, rtkZ);
+    sim.rtkRing.position.set(rtkX, rtkY + 0.15, rtkZ);
+    sim.rtkLabel.position.set(rtkX, rtkY + 9.2, rtkZ);
+
+    sim.gpsDot.position.set(gpsX, gpsY + 2.3, gpsZ);
+    sim.gpsRing.position.set(gpsX, gpsY + 0.15, gpsZ);
+    sim.gpsLabel.position.set(gpsX, gpsY + 13.8, gpsZ);
+
+    // Connector error line between dots
+    sim.errLine.geometry.setFromPoints([
+      new THREE.Vector3(rtkX, rtkY + 2.3, rtkZ),
+      new THREE.Vector3(gpsX, gpsY + 2.3, gpsZ),
+    ]);
+
+    // Update trails (throttled neatly)
+    if (!sim.paused) {
+      const lastRtk = sim.rtkTrailPts[sim.rtkTrailPts.length - 1];
+      if (!lastRtk || lastRtk.distanceToSquared(sim.rtkDot.position) > 2.2) {
+        sim.rtkTrailPts.push(new THREE.Vector3(rtkX, rtkY + 0.55, rtkZ));
+        sim.gpsTrailPts.push(new THREE.Vector3(gpsX, gpsY + 0.55, gpsZ));
+        if (sim.rtkTrailPts.length > 260) { sim.rtkTrailPts.shift(); sim.gpsTrailPts.shift(); }
+        sim.rtkTrailLine.geometry.setFromPoints(sim.rtkTrailPts);
+        sim.gpsTrailLine.geometry.setFromPoints(sim.gpsTrailPts);
+      }
+    }
+
+    // Live UI readout (throttled ~5x/sec so DOM stays silky smooth)
+    if (nowMs - sim.lastUiUpdate > 180) {
+      sim.lastUiUpdate = nowMs;
+      const gpsEl = document.getElementById('sim-gps-acc');
+      const fillEl = document.getElementById('sim-progress-fill');
+      if (gpsEl) gpsEl.textContent = `~${sim.lastDriftErr.toFixed(1)} m`;
+      if (fillEl) fillEl.style.width = `${(t * 100).toFixed(1)}%`;
+    }
+  }
+
+  function simLoop(ts) {
+    if (!sim.active) return;
+    if (window.isIndoorMode) {
+      simGroup.visible = false;
+      sim.paused = true;
+      updateSimButtonUI();
+      return;
+    }
+    simGroup.visible = true;
+    const dt = sim.lastTs ? Math.min(0.08, (ts - sim.lastTs) / 1000) : 0.016;
+    sim.lastTs = ts;
+
+    if (!sim.paused) {
+      sim.progress += dt / SIM_DURATION_SEC;
+      if (sim.progress >= 1) {
+        sim.progress = 1;
+        sim.paused = true;
+        updateSimPositions(ts);
+        updateSimButtonUI();
+        if (typeof showToast === 'function') showToast('GPS vs. CORS RTK Demo complete — click Reset to replay!');
+        sim.rafId = null;
+        return;
+      }
+    }
+    updateSimPositions(ts);
+    sim.rafId = requestAnimationFrame(simLoop);
+  }
+
+  function toggleSimulation() {
+    if (window.isIndoorMode) {
+      if (typeof showToast === 'function') showToast('Exit Indoor Mode to run outdoor GPS vs. CORS demo.');
+      return;
+    }
+    ensureSimObjects();
+    if (!sim.active) {
+      buildSimRoadPath();
+      sim.progress = 0;
+      sim.gpsTrailPts = [];
+      sim.rtkTrailPts = [];
+      sim.gpsTrailLine.geometry.setFromPoints([]);
+      sim.rtkTrailLine.geometry.setFromPoints([]);
+      sim.driftX = 0; sim.driftZ = 0; sim.nextDriftAt = 0;
+      sim.active = true;
+      sim.paused = false;
+      sim.lastTs = 0;
+      simGroup.visible = true;
+
+      // Gently frame the start/mid corridor so both dots & drift stand out clearly
+      const mid = sim.curve.getPointAt(0.32);
+      if (typeof camAnimTarget !== 'undefined') {
+        camAnimTarget = mid.clone();
+        camAnimPos = mid.clone().add(new THREE.Vector3(75, 95, 115));
+      }
+      updateSimPositions(performance.now());
+      updateSimButtonUI();
+      sim.rafId = requestAnimationFrame(simLoop);
+      if (typeof showToast === 'function') showToast('Simulating Phone GPS (±4–9 m) vs. CORS RTK (0.03 m)...');
+    } else if (sim.progress >= 1) {
+      resetSimulation();
+      toggleSimulation();
+    } else {
+      sim.paused = !sim.paused;
+      sim.lastTs = 0;
+      updateSimButtonUI();
+      if (!sim.paused && !sim.rafId) sim.rafId = requestAnimationFrame(simLoop);
+    }
+  }
+
+  function resetSimulation() {
+    if (sim.rafId) { cancelAnimationFrame(sim.rafId); sim.rafId = null; }
+    sim.active = false;
+    sim.paused = false;
+    sim.progress = 0;
+    sim.lastTs = 0;
+    sim.driftX = 0; sim.driftZ = 0;
+    sim.gpsTrailPts = [];
+    sim.rtkTrailPts = [];
+    if (sim.gpsTrailLine) sim.gpsTrailLine.geometry.setFromPoints([]);
+    if (sim.rtkTrailLine) sim.rtkTrailLine.geometry.setFromPoints([]);
+    simGroup.visible = false;
+    const fillEl = document.getElementById('sim-progress-fill');
+    const gpsEl = document.getElementById('sim-gps-acc');
+    if (fillEl) fillEl.style.width = '0%';
+    if (gpsEl) gpsEl.textContent = '~6.4 m';
+    updateSimButtonUI();
+  }
+
+  // =========================================================================
+  // LIVE USER LOCATION TRACKING (navigator.geolocation.watchPosition)
+  // =========================================================================
+  const LIVE_Y_OFFSET = 0.35;
+  const liveGroup = new THREE.Group();
+  liveGroup.name = 'CORS_Live_User_Location';
+  liveGroup.visible = false;
+
+  const live = {
+    active: false,
+    watchId: null,
+    dot: null,
+    ring: null,
+    pulseRing: null,
+    label: null,
+    lastPos: null,
+    inBounds: false,
+  };
+
+  function ensureLiveObjects() {
+    if (typeof scene !== 'undefined' && liveGroup.parent !== scene) scene.add(liveGroup);
+    if (live.dot) return;
+
+    const dotMat = new THREE.MeshStandardMaterial({
+      color: '#38bdf8',
+      emissive: '#0284c7',
+      emissiveIntensity: 2.0,
+      roughness: 0.18,
+    });
+    live.dot = new THREE.Mesh(new THREE.SphereGeometry(2.3, 16, 16), dotMat);
+    live.ring = new THREE.Mesh(
+      new THREE.CircleGeometry(1.0, 32),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+    );
+    live.ring.rotation.x = -Math.PI / 2;
+    live.pulseRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.7, 3.6, 32),
+      new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+    );
+    live.pulseRing.rotation.x = -Math.PI / 2;
+    live.label = createCorsLabelSprite('You (Live GPS)', '#38bdf8');
+    live.label.scale.set(20, 4.0, 1);
+
+    liveGroup.add(live.ring, live.pulseRing, live.dot, live.label);
+  }
+
+  function setLiveStatus(html, tone = 'info') {
+    const el = document.getElementById('cors-live-status');
+    if (!el) return;
+    const toneClass = tone === 'error'
+      ? 'border-rose-400/45 text-rose-200 bg-rose-950/45'
+      : (tone === 'warn'
+        ? 'border-amber-400/45 text-amber-200 bg-amber-950/35'
+        : 'border-sky-400/35 text-slate-100 bg-slate-950/80');
+    el.className = `mt-1.5 rounded-lg border p-2 text-[10px] font-mono leading-snug ${toneClass}`;
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+  }
+
+  function updateLiveButtons() {
+    const btn = document.getElementById('cors-btn-live');
+    const centerBtn = document.getElementById('cors-btn-center');
+    if (btn) {
+      btn.textContent = live.active ? '📍 Live Location: ON' : '📍 Live Location: OFF';
+      btn.className = live.active
+        ? 'flex-1 py-1.5 px-2 rounded-lg bg-sky-500 text-slate-950 border border-sky-300 text-[10px] font-extrabold transition whitespace-nowrap'
+        : 'flex-1 py-1.5 px-2 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/35 text-[10px] font-bold transition whitespace-nowrap';
+    }
+    if (centerBtn) {
+      centerBtn.classList.toggle('hidden', !(live.active && live.inBounds && live.lastPos));
+    }
+  }
+
+  function centerOnUser() {
+    if (!live.lastPos || !live.inBounds) return;
+    if (typeof camAnimTarget !== 'undefined') {
+      camAnimTarget = live.lastPos.clone();
+      camAnimPos = live.lastPos.clone().add(new THREE.Vector3(48, 52, 58));
+    }
+    if (typeof showToast === 'function') showToast('Centered on your live location');
+  }
+
+  function handleLivePosition(position) {
+    const lat = position.coords.latitude;
+    const lon = position.coords.longitude;
+    const acc = Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : 15;
+    const inside = isWithinCampusBounds(lat, lon);
+    live.inBounds = inside;
+
+    if (!inside) {
+      const distKm = distanceKm(CAMPUS_CENTER_LAT, CAMPUS_CENTER_LON, lat, lon);
+      const brg = compassDir(bearingDeg(CAMPUS_CENTER_LAT, CAMPUS_CENTER_LON, lat, lon));
+      liveGroup.visible = false;
+      live.lastPos = null;
+      setLiveStatus(
+        `<div class="font-bold text-amber-300">Outside IIIT Kottayam bounds (${distKm.toFixed(1)} km ${brg} away)</div>` +
+        `<div class="mt-0.5 text-slate-200">Lat: ${lat.toFixed(6)}° • Lon: ${lon.toFixed(6)}°</div>` +
+        `<div class="text-sky-300">Accuracy: ±${Math.round(acc)} m</div>`,
+        'warn'
+      );
+      updateLiveButtons();
+      return;
+    }
+
+    ensureLiveObjects();
+    terrainMeshesCache = null;
+    const { x, z } = latLonToLocalXZ(lat, lon);
+    const y = sampleTerrainY(x, z) - CAMPUS_GEO.yOffset + LIVE_Y_OFFSET;
+    live.lastPos = new THREE.Vector3(x, y, z);
+
+    // Scale accuracy ring reasonably (campus width ~1432 units ~= ~1.4 km -> ~1 unit ≈ 1 m)
+    const ringRadius = Math.max(3.0, Math.min(48.0, acc));
+    live.dot.position.set(x, y + 2.1, z);
+    live.ring.position.set(x, y + 0.12, z);
+    live.ring.scale.set(ringRadius, ringRadius, 1);
+    live.pulseRing.position.set(x, y + 0.18, z);
+    live.label.position.set(x, y + 8.8, z);
+    liveGroup.visible = !window.isIndoorMode;
+
+    setLiveStatus(
+      `<div class="font-bold text-emerald-300">● Live on IIIT Kottayam campus</div>` +
+      `<div class="mt-0.5 text-slate-200">Lat: ${lat.toFixed(6)}° • Lon: ${lon.toFixed(6)}°</div>` +
+      `<div class="text-sky-300">Accuracy: ±${Math.round(acc)} m</div>`,
+      'info'
+    );
+    updateLiveButtons();
+  }
+
+  function handleLiveError(err) {
+    let msg = 'Unable to retrieve your location.';
+    if (err) {
+      if (err.code === 1) msg = 'Location permission denied. Allow location access in browser settings.';
+      else if (err.code === 2) msg = 'GPS / location signal unavailable right now.';
+      else if (err.code === 3) msg = 'Location request timed out. Try moving near a window or outdoors.';
+    }
+    liveGroup.visible = false;
+    live.inBounds = false;
+    setLiveStatus(`<div class="font-bold text-rose-300">${msg}</div>`, 'error');
+    updateLiveButtons();
+  }
+
+  function startLiveLocation() {
+    const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    if (!isSecure) {
+      setLiveStatus('<div class="font-bold text-rose-300">Live Location requires HTTPS or localhost.</div>', 'error');
+      if (typeof showToast === 'function') showToast('Open over HTTPS or localhost for Live Location.');
+      return;
+    }
+    if (!('geolocation' in navigator)) {
+      setLiveStatus('<div class="font-bold text-rose-300">Geolocation is not supported by this browser.</div>', 'error');
+      return;
+    }
+    if (live.watchId !== null) navigator.geolocation.clearWatch(live.watchId);
+    live.active = true;
+    live.inBounds = false;
+    setLiveStatus('<div class="text-sky-300">Acquiring GPS signal…</div>', 'info');
+    updateLiveButtons();
+
+    live.watchId = navigator.geolocation.watchPosition(
+      handleLivePosition,
+      handleLiveError,
+      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
+    );
+  }
+
+  function stopLiveLocation() {
+    if (live.watchId !== null && 'geolocation' in navigator) {
+      navigator.geolocation.clearWatch(live.watchId);
+      live.watchId = null;
+    }
+    live.active = false;
+    live.inBounds = false;
+    live.lastPos = null;
+    liveGroup.visible = false;
+    document.getElementById('cors-live-status')?.classList.add('hidden');
+    updateLiveButtons();
+  }
+
+  function toggleLiveLocation() {
+    if (live.active) {
+      stopLiveLocation();
+      if (typeof showToast === 'function') showToast('Live Location stopped');
+    } else {
+      startLiveLocation();
+    }
+  }
+
   function bindCorsUI() {
     const panel = document.getElementById('cors-panel');
     document.getElementById('btn-cors-toggle')?.addEventListener('click', () => {
@@ -536,6 +1052,13 @@
       clearCorsData();
       if (typeof showToast === 'function') showToast('CORS / KML overlay cleared');
     });
+    document.getElementById('cors-btn-sim')?.addEventListener('click', toggleSimulation);
+    document.getElementById('cors-btn-sim-reset')?.addEventListener('click', () => {
+      resetSimulation();
+      if (typeof showToast === 'function') showToast('GPS vs. CORS simulation reset');
+    });
+    document.getElementById('cors-btn-live')?.addEventListener('click', toggleLiveLocation);
+    document.getElementById('cors-btn-center')?.addEventListener('click', centerOnUser);
     document.getElementById('cors-file-input')?.addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -565,6 +1088,11 @@
     parseKML,
     loadKMLText,
     clear: clearCorsData,
+    startSimulation: toggleSimulation,
+    resetSimulation,
+    startLiveLocation,
+    stopLiveLocation,
+    centerOnUser,
     setVisible: (v) => { corsVisible = Boolean(v); corsGroup.visible = corsVisible && !window.isIndoorMode; },
     getStats: () => ({
       points: loadedPoints.length,
