@@ -35,14 +35,28 @@
     #top-controls,
     #nav-drawer,
     #indoor-panel,
+    #cross-nav-panel,
+    #cors-panel,
     #info-card {
-      background: rgba(11, 18, 32, 0.92) !important;
+      background: rgba(11, 18, 32, 0.94) !important;
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border-color: rgba(148, 163, 184, 0.28) !important;
     }
 
+    @media (max-width: 768px) {
+      #cross-nav-panel {
+        top: auto !important;
+        bottom: 10px !important;
+        left: 8px !important;
+        right: 8px !important;
+        width: auto !important;
+        max-height: 75vh !important;
+      }
+    }
+
     #indoor-panel .ab2-floor-btn,
+    #indoor-panel .dh-floor-btn,
     #indoor-panel .indoor-floor-btn,
     #indoor-panel .indoor-bldg-btn {
       text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
@@ -62,6 +76,7 @@
     body.indoor-active #nav-drawer,
     body.indoor-active #bottom-dock,
     body.indoor-active #info-card,
+    body.indoor-active #cors-panel,
     body.indoor-active #pin-container {
       display: none !important;
     }
@@ -100,6 +115,33 @@
 
     #indoor-panel:not(.indoor-minimized) #indoor-min-pill {
       display: none !important;
+    }
+
+    /* Floating Indoor Walk Route Control Bar (Desktop + Mobile) */
+    #indoor-walk-bar {
+      background: rgba(11, 18, 32, 0.94) !important;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(34, 211, 238, 0.16);
+    }
+
+    body.indoor-walking #indoor-panel.indoor-minimized {
+      bottom: auto !important;
+      top: 16px !important;
+    }
+
+    @media (max-width: 768px) {
+      #indoor-walk-bar {
+        bottom: 10px !important;
+        width: calc(100vw - 16px) !important;
+        padding: 0.55rem 0.7rem !important;
+        border-radius: 16px !important;
+      }
+      body.indoor-walking #indoor-panel.indoor-minimized {
+        top: 56px !important;
+        bottom: auto !important;
+        left: 10px !important;
+      }
     }
 
     /* Mobile-only elements hidden on desktop (> 768px) */

@@ -56,6 +56,11 @@ function updateRouteWalk() {
   if (walkProgress >= 1) {
     walkProgress = 1;
     stopRouteWalk();
+    if (typeof window._crossNavOnOutdoorArrive === 'function') {
+      const cb = window._crossNavOnOutdoorArrive;
+      window._crossNavOnOutdoorArrive = null;
+      cb();
+    }
   }
 
   const pos = walkCurve.getPointAt(walkProgress);

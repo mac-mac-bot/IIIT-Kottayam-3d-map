@@ -99,6 +99,13 @@
         if (typeof enterIndoorMode === 'function') enterIndoorMode('ab1');
       };
     }
+    const indoorDiningBtn = document.getElementById('btn-indoor-dining');
+    if (indoorDiningBtn) {
+      indoorDiningBtn.onclick = () => {
+        if (typeof stopRouteWalk === 'function') stopRouteWalk();
+        if (typeof enterIndoorMode === 'function') enterIndoorMode('dining');
+      };
+    }
 
     document.getElementById('btn-decor').onclick = (e) => {
       decorGroup.visible = !decorGroup.visible;
@@ -144,7 +151,8 @@
     if (infoEnterBtn) {
       infoEnterBtn.onclick = () => {
         if (typeof stopRouteWalk === 'function') stopRouteWalk();
-        const key = (activeBuilding && activeBuilding.name.toLowerCase().includes('2')) ? 'ab2' : 'ab1';
+        const nm = (activeBuilding && activeBuilding.name) ? activeBuilding.name.toLowerCase() : '';
+        const key = (nm.includes('dining') || nm.includes('mess')) ? 'dining' : (nm.includes('2') ? 'ab2' : 'ab1');
         if (typeof enterIndoorMode === 'function') enterIndoorMode(key);
       };
     }

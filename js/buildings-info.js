@@ -51,8 +51,8 @@ const BUILDINGS_INFO = {
   },
   'Dining Hall': {
     category: 'Dining',
-    description: 'Main campus mess and dining complex serving breakfast, lunch, evening snacks, and dinner for students and staff.',
-    floors: 'G + 1 Floor',
+    description: 'Three-floor campus mess and dining complex featuring Student Mess (Ground & 2nd) and Staff & Faculty Mess (1st) with VIP dining nook.',
+    floors: 'G + 2 Floors',
     timings: '7:30 AM – 9:30 PM (Daily)'
   },
   'Open Area Theatre': {

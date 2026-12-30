@@ -74,11 +74,14 @@
       const enterBtn = document.getElementById('info-enter-btn');
       if (enterBtn) {
         const lowerName = b.name.toLowerCase();
-        const hasIndoor = lowerName === 'academic block - 1' || lowerName === 'academic block -2';
+        const isAb1 = lowerName === 'academic block - 1';
+        const isAb2 = lowerName === 'academic block -2';
+        const isDining = lowerName.includes('dining hall') || lowerName === 'dining';
+        const hasIndoor = isAb1 || isAb2 || isDining;
         enterBtn.classList.toggle('hidden', !hasIndoor);
-        enterBtn.textContent = lowerName === 'academic block -2'
-          ? 'Enter Building (AB-2 Indoor)'
-          : 'Enter Building (AB-1 Indoor)';
+        enterBtn.textContent = isDining
+          ? 'Indoor View (Dining Hall)'
+          : (isAb2 ? 'Enter Building (AB-2 Indoor)' : 'Enter Building (AB-1 Indoor)');
       }
 
       card.classList.remove('hidden');
